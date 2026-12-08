@@ -1,0 +1,21 @@
+/* v1.01.5 — opt-in embedded display; standalone styles remain untouched. */
+html.embedded,html.embedded body{height:100%;margin:0;overflow:hidden;background:#fff}
+.embedded .shell{height:100%;min-height:0;display:flex;flex-direction:column;width:100%;max-width:none;box-shadow:none;overflow:hidden}
+.embedded .shell > *{flex-shrink:0}
+.embedded .masthead,.embedded nav{display:none}
+.embedded .heading{display:block;padding:7px 12px 4px}
+.embedded .heading h1{font-size:20px;line-height:1.2}
+.embedded .heading p{font-size:12px;line-height:1.2;margin:5px 0 2px}
+.embedded #loaded{font-size:11px;line-height:1.2;text-align:right}
+.embedded .mode{padding:4px 6% 0;font-size:12px}
+.embedded .chart-container{flex:1 1 0;min-height:0;width:100%;position:relative}
+.embedded #chart{height:100%;min-height:0;width:100%}
+.embedded .actions,.embedded .toggles{padding:5px 12px;gap:6px;font-size:12px}
+.embedded .actions button{padding:4px 8px}
+.embedded .hint{margin-left:0;font-size:11px}
+.embedded .details{padding:4px 12px;gap:4px;font-size:11px}
+.embedded footer{margin:0;padding:5px 12px;gap:4px;font-size:10px;line-height:1.2}
+.embedded footer span{display:none}
+.embedded .warning{margin:4px 12px;padding:6px;font-size:12px;overflow-wrap:anywhere}
+.embedded [hidden]{display:none!important}
+.embedded .forecast-watermark span{font-size:clamp(16px,3.4vw,32px)}
