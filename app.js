@@ -1,5 +1,5 @@
 "use strict";
-// v1.01.7: compact dark frame, unchanged light plot and station/data logic. Independent Apache ECharts implementation. No NOAA site code copied.
+// v1.01.8: continuous pastel legend header and restored dark threshold labels; unchanged station/data logic. Independent Apache ECharts implementation. No NOAA site code copied.
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);const raw=(query.get('station')||'NWPR1').trim().toUpperCase();
 const embedded=query.get('embed')==='1'&&query.get('compact')!=='0';
@@ -11,6 +11,30 @@ const official='https://water.noaa.gov/gauges/'+id.toLowerCase()+'#hg=official';
 $('official').href=official;$('officialFooter').href=official;$('dataLink').href=url+'/stageflow';
 let chart=null, meta=null, observed=null, predicted=null, fullObs=[], fullForecast=[], lastCutoff=null, zoomWindow=null, metric='primary';
 let retrieval=0, errorLogged=false;
+// Match the visible upper flood band: the mark areas are drawn at 40%
+// opacity over a white grid. Never add a non-existent flood category.
+const COMPACT_GRID={left:53,right:24,top:28,bottom:38};
+const FLOOD_BAND_OPACITY=.4;
+function legendBandColor(cats,yMax,showFlood){
+ const top=showFlood?cats.filter(c=>c.value<yMax).at(-1):null;
+ if(!top)return '#ffffff';
+ const rgb=[1,3,5].map(i=>Math.round(255*(1-FLOOD_BAND_OPACITY)+parseInt(top.color.slice(i,i+2),16)*FLOOD_BAND_OPACITY));
+ return '#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+// Header sits immediately above the actual plot rectangle and is decoration
+// only. It neither extends the stage axis nor changes flood band thresholds.
+let compactLegendFill='#ffffff';
+function compactLegendHeader(width){
+ return {id:'compactLegendHeader',type:'rect',left:COMPACT_GRID.left,top:4,z:-1,silent:true,
+  shape:{x:0,y:0,width:Math.max(0,width-COMPACT_GRID.left-COMPACT_GRID.right),height:COMPACT_GRID.top-4},
+  style:{fill:compactLegendFill}};
+}
+function resizeChart(){
+ if(!chart)return;
+ chart.resize();
+ if(embedded)chart.setOption({graphic:[compactLegendHeader(chart.getWidth())]});
+ requestAnimationFrame(updateWatermarks);
+}
 const fmtTime=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 function warn(msg){$('warning').hidden=false;$('warning').textContent=embedded?'NOAA data unavailable or could not be refreshed.':msg;$('warning').title=msg;}
 function clearWarn(){$('warning').hidden=true;$('warning').textContent='';}
@@ -76,9 +100,12 @@ function render(preserve=true){if(!window.echarts){warn('The chart library did n
  if(!preserve)zoomWindow=null;setupZoomWindow();const [yMin,yMax]=limits([obs,fc],cats);
  if(!chart)chart=echarts.init($('chart'),null,{renderer:'canvas'});
  const markLines=[];if(lastCutoff!=null)markLines.push({name:'Observation / forecast boundary',xAxis:lastCutoff,lineStyle:{color:'#0579ad',width:1.4,type:'dashed'},label:{formatter:'Latest observation',position:'insideEndTop',color:'#246685',fontSize:10}});
- const marks=$('showFlood').checked?cats.map(c=>[{name:c.label+' '+c.value+' ft',yAxis:c.value,lineStyle:{color:'#8e776f',width:1},label:{formatter:c.label+' '+c.value+' ft',position:'insideStartTop',fontSize:10}}]):[];
- const pieces=[];if($('showFlood').checked){for(let i=0;i<cats.length;i++){pieces.push([{yAxis:cats[i].value,itemStyle:{color:cats[i].color,opacity:.4}},{yAxis:i+1<cats.length?cats[i+1].value:yMax}]);}}
- const opt={animation:false,backgroundColor:embedded?'#002033':'#fff',grid:[{left:embedded?53:74,right:embedded?24:32,top:embedded?28:45,bottom:embedded?38:150,...(embedded?{show:true,backgroundColor:'#fff',borderWidth:0}:{})}],legend:{top:4,data:fc.length?['Observed','Forecast']:['Observed'],selectedMode:false,textStyle:{fontSize:13,...(embedded?{color:'#fff'}:{})}},tooltip:{trigger:'axis',axisPointer:{type:'cross'},formatter:xs=>xs.map(x=>x.marker+' '+x.seriesName+': '+Number(x.value[1]).toFixed(2)+' ft').join('<br>')+'<br>'+fmtTime(xs[0].value[0])},
+ const marks=$('showFlood').checked?cats.map(c=>[{name:c.label+' '+c.value+' ft',yAxis:c.value,lineStyle:{color:'#8e776f',width:1},label:{formatter:c.label+' '+c.value+' ft',position:'insideStartTop',fontSize:10,...(embedded?{color:'#333',textBorderWidth:0}:{})}}]):[];
+ const pieces=[];if($('showFlood').checked){for(let i=0;i<cats.length;i++){pieces.push([{yAxis:cats[i].value,itemStyle:{color:cats[i].color,opacity:FLOOD_BAND_OPACITY}},{yAxis:i+1<cats.length?cats[i+1].value:yMax}]);}}
+ if(embedded)compactLegendFill=legendBandColor(cats,yMax,$('showFlood').checked);
+ const opt={animation:false,backgroundColor:embedded?'#002033':'#fff',
+ ...(embedded?{graphic:[compactLegendHeader(chart.getWidth())]}:{}),
+ grid:[embedded?{...COMPACT_GRID,show:true,backgroundColor:'#fff',borderWidth:0}:{left:74,right:32,top:45,bottom:150}],legend:{top:4,data:fc.length?['Observed','Forecast']:['Observed'],selectedMode:false,textStyle:{fontSize:13,...(embedded?{color:'#333',textBorderWidth:0}:{})}},tooltip:{trigger:'axis',axisPointer:{type:'cross'},formatter:xs=>xs.map(x=>x.marker+' '+x.seriesName+': '+Number(x.value[1]).toFixed(2)+' ft').join('<br>')+'<br>'+fmtTime(xs[0].value[0])},
  xAxis:[{type:'time',...(embedded?{splitNumber:4}:{}),axisLabel:{...(embedded?{hideOverlap:true,fontSize:10,color:'#fff'}:{}),formatter:v=>new Date(v).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric'})},axisLine:{lineStyle:{color:embedded?'#fff':'#8294a5'}},axisTick:{show:true}}],yAxis:[{type:'value',name:'Tide / River Stage (ft)',nameLocation:'middle',nameGap:embedded?38:50,...(embedded?{axisLabel:{color:'#fff'},nameTextStyle:{color:'#fff'}}:{}),min:yMin,max:yMax,splitLine:{lineStyle:{color:'#d9e1e7'}}}],
  dataZoom:[{id:'wheel',type:'inside',xAxisIndex:0,filterMode:'none',zoomOnMouseWheel:false,moveOnMouseWheel:!embedded,moveOnMouseMove:false,minValueSpan:3600000,startValue:zoomWindow[0],endValue:zoomWindow[1]},{id:'navigator',type:'slider',show:!embedded,xAxisIndex:0,filterMode:'none',bottom:embedded?20:38,height:embedded?40:58,showDataShadow:true,showDetail:true,handleSize:20,brushSelect:false,startValue:zoomWindow[0],endValue:zoomWindow[1]}],
  toolbox:{show:!embedded,right:24,top:0,feature:{restore:{show:true},saveAsImage:{show:true,title:'Save hydrograph as PNG',pixelRatio:2}}},
@@ -108,6 +135,6 @@ for(const b of document.querySelectorAll('[data-zoom]'))b.addEventListener('clic
 });
 $('scaleFlood').addEventListener('change',()=>render(true));$('showFlood').addEventListener('change',()=>render(true));$('refresh').addEventListener('click',reload);
 $('print').addEventListener('click',()=>window.print());$('downloadCSV').addEventListener('click',()=>{if(!fullObs.length&&!fullForecast.length)return;let rows=[['type','timestamp_utc','stage_ft'],...fullObs.map(p=>['observed',new Date(p[0]).toISOString(),p[1]]),...fullForecast.map(p=>['forecast',new Date(p[0]).toISOString(),p[1]])];let blob=new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=id+'_hydrograph.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);});
-setInterval(()=>{if($('autoRefresh').checked&&!document.hidden)reload();},300000);window.addEventListener('resize',()=>{chart?.resize();requestAnimationFrame(updateWatermarks);});
-if(embedded&&window.ResizeObserver){const observer=new ResizeObserver(()=>{chart?.resize();requestAnimationFrame(updateWatermarks);});observer.observe($('chart'));}
+setInterval(()=>{if($('autoRefresh').checked&&!document.hidden)reload();},300000);window.addEventListener('resize',resizeChart);
+if(embedded&&window.ResizeObserver){const observer=new ResizeObserver(resizeChart);observer.observe($('chart'));}
 reload();
