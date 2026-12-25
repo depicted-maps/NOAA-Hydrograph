@@ -32,3 +32,25 @@ html.embedded,html.embedded body{height:100%;margin:0;overflow:hidden;background
 .compact .compact-summary{order:4;display:block;font-size:10px;line-height:1.25;text-align:center;color:#526577;padding:3px 7px;overflow-wrap:anywhere}
 html:not(.compact) .compact-summary,html:not(.compact) .expand-link{display:none}
 .compact .shell{overflow:auto}
+
+
+/* v1.01.7 — FloodAware compact presentation only. The ECharts grid stays white. */
+html.compact,html.compact body,.compact .shell {
+  background:#002033;
+  color:#fff;
+}
+.compact .heading h1,.compact .compact-summary {
+  color:#fff;
+}
+.compact .actions button,.compact .expand-link {
+  color:#fff;
+  background:#002033;
+  border:1px solid #fff;
+}
+.compact .actions button:hover,.compact .expand-link:hover {
+  background:#123c51;
+}
+.compact .actions button:focus-visible,.compact .expand-link:focus-visible {
+  outline:2px solid #00fff5;
+  outline-offset:2px;
+}
