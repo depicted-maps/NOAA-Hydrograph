@@ -1,8 +1,13 @@
 "use strict";
+// v1.01.9: compact public-facing title and 15% title reduction.
 // v1.01.8: continuous pastel legend header and restored dark threshold labels; unchanged station/data logic. Independent Apache ECharts implementation. No NOAA site code copied.
 const $=id=>document.getElementById(id);
 const query=new URLSearchParams(location.search);const raw=(query.get('station')||'NWPR1').trim().toUpperCase();
 const embedded=query.get('embed')==='1'&&query.get('compact')!=='0';
+const publicName=(query.get('name')||'').trim().replace(/^(?:NOAA|USGS)\s*[-–—]\s*/i,'').trim();
+// Scale the existing compact heading, including external stylesheet sizing.
+function sizeCompactTitle(){if(!embedded)return;const t=$('stationName');t.style.removeProperty('font-size');const px=parseFloat(getComputedStyle(t).fontSize);if(Number.isFinite(px))t.style.setProperty('font-size',`${px*.85}px`,'important');}
+sizeCompactTitle();window.addEventListener('resize',sizeCompactTitle);
 const expandedUrl=new URL(location.href);expandedUrl.searchParams.delete('embed');expandedUrl.searchParams.delete('compact');$('expand').href=expandedUrl.href;
 if(embedded)document.querySelector('.hint').textContent='Drag navigator handles to zoom or use Zoom presets';
 const id=raw.replace(/^NWS(?=[A-Z0-9]{5}$)/,'');const valid=/^[A-Z0-9]{5,8}$/.test(id);
@@ -122,7 +127,7 @@ function render(preserve=true){if(!window.echarts){warn('The chart library did n
 async function reload(){const token=++retrieval;clearWarn();$('loaded').textContent='Requesting live NOAA data…';
  if(!valid){warn('Invalid station ID; expected 5–8 letters/digits.');return;}
  try{const [m,o,f]=await Promise.all([fetchJson(url),fetchJson(url+'/stageflow/observed'),fetchJson(url+'/stageflow/forecast').catch(e=>{console.warn('NOAA forecast unavailable:',e);return null;})]);if(token!==retrieval)return;meta=m;observed=o;predicted=f;
- $('title').textContent=m.name||'NOAA gauge '+id;$('subtitle').textContent='NOAA '+id+' · National Water Prediction Service';$('stationName').textContent=m.name||'Gauge '+id;
+ $('title').textContent=m.name||'NOAA gauge '+id;$('subtitle').textContent='NOAA '+id+' · National Water Prediction Service';$('stationName').textContent=(embedded&&publicName)||m.name||'Gauge '+id;
  $('stationInfo').textContent='NWSLI '+id+' · NOAA official forecast data (if provided) · Independent chart rendering · Datum/units require station verification';
  $('loaded').textContent='Retrieved '+fmtTime(Date.now());render(true);
  }catch(e){warn('Cannot load verified NOAA gauge data: '+e.message+'. Use the official NOAA link for current conditions.');$('loaded').textContent='Live NOAA data unavailable';}}
